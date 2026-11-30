@@ -19,6 +19,10 @@ on:
         description: The version the packages are named with
         default: test
         required: true
+      publish:
+        description: "true: make the release named by the version (a v* tag on this commit) and attach the files"
+        default: "false"
+        required: false
 
 permissions:
   contents: read
@@ -157,7 +161,7 @@ jobs:
 
   publish:
     name: Attach them to the release
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish == 'true' && startsWith(inputs.version, 'v'))
     needs: [check-linux, check-windows]
     runs-on: ubuntu-24.04
     permissions:
@@ -170,5 +174,10 @@ jobs:
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" *.AppImage *.AppImage.sha256 *.zip *.zip.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          # ("Run workflow" with publish: the release is made here, its tag on the commit this run built, unless it is there)
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PS5_Longshot $TAG (fork)" \
+              --notes "PS5_Longshot fork (cosmicflow2512/PS5_Longshot_Cosi) at ${GITHUB_SHA:0:8}, on heydemoura/PS5_Longshot's main of 2026-11-30: Longshot main at 22d0d200 (109 commits after v3.2.0, not a stable release) and the PS5 builder on upstream's Rust longshot-builder (#98), with #95-#97, #99, #100. This fork's on top: FSR 4.1.2 (#41), CJK fonts (#42), #60, #61, DualSense gyro (#73), the trace file (#76), PS5 Pro 3200x1800 (#78), the move from PPSA99198 to LGSH00001, the Frame generation by row reaching MihawkGen and Lossless Scaling, and the other controllers' button prompts made by the builder again. Experimental: built, not yet started on a console. No game files are included."
+          gh release upload "$TAG" *.AppImage *.AppImage.sha256 *.zip *.zip.sha256 --clobber --repo "$GITHUB_REPOSITORY"

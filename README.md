@@ -18,6 +18,15 @@
   <a href="https://longshot.magicbean.dev/">Longshot for PC (upstream)</a>
 </p>
 
+> [!NOTE]
+> **Fork `cosmicflow2512/PS5_Longshot_Cosi`:** PS5_Longshot (heydemoura) as its `main` stood on 2026-11-30: Longshot's
+> `main` at 22d0d200 (109 commits after [v3.2.0](https://git.magicbean.dev/MagicBeanDev/Longshot/releases), not a stable
+> release) and the PS5 builder on upstream's Rust builder. On top: heydemoura's open pull requests #41 (FSR 4.1.2), #42,
+> #60, #61, #73 (gyro), #76 and #78, the other controllers' button prompts made by the builder again, and this fork's
+> fixes. The title is **LGSH00001**; the first start takes PPSA99198's (this fork up to v3.0.0-ps5.6) and PPSA99025's
+> saves, settings, caches, `lossless/` and `fsr4/` over. Experimental: it builds and its checks pass; on the console it
+> is untested.
+
 > [!IMPORTANT]
 > **This repository is the PlayStation 5 version of Longshot.** It is a port of
 > [Longshot](https://git.magicbean.dev/MagicBeanDev/Longshot) to the PS5, with
