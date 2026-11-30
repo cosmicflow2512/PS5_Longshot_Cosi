@@ -1323,8 +1323,13 @@ void set_row(Row& r, int v, int dir, bool keep = true) {
         v = step_output_choice(*r.value, dir);
         if (v == *r.value || (keep && request_native_preview(picture_for(v)))) return;
     }
-    // (longshot) Frame generation by where DLSS FG cannot run: FSR 3.1 FG (0; a 2 is the same) and Built-in FG (1)
+#ifdef __PROSPERO__   // (the console's Frame generation by row steps over FSR 3.1 FG's number: fg_by.h)
+    if (r.value == &opts.framegen_by) v = fg_by::step_over(v, dir);
+#else
+    // (longshot) Frame generation by where DLSS FG cannot run: FSR 3.1 FG (0; a 2 is the same) and Built-in FG (1).
+    // (Not on the console: its row is Built-in, MihawkGen and Lossless Scaling, fg_by.h, stepped above)
     if (r.value == &opts.framegen_by && !framegen_by_dlss_offered()) v = (v % 2 + 2) % 2;
+#endif
     if (stops_at_ends(r)) v = std::min(std::max(v, r.lo), r.hi);   // (a scale: it stops at its ends)
     if (r.value == &opts.preset) {
         *r.value = v > r.hi ? r.lo : v < r.lo ? r.hi : v;
