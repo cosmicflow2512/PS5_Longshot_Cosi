@@ -1,7 +1,7 @@
 # Hookshot on the PS5
 
 This fork builds Hookshot (the static recompilation of *The Legend of Zelda: Ocarina of Time* for Nintendo Switch 2)
-as a native PS5 title, **LGSH00001** (PPSA99198 in this fork up to v3.0.0-ps5.6, PPSA99025 before it: host/ps5/migrate_id.c), on my homebrew stack: Mesa's RADV from
+as a native PS5 title, **LGSH00001** (PPSA99025 up to v0.1.4: host/ps5/migrate_id.c), on my homebrew stack: Mesa's RADV from
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and the platform layer of my
 [PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK) fork. Upstream is
 [NotRexed/Hookshot](https://github.com/NotRexed/Hookshot) (the `upstream` remote); everything else here is upstream's.
@@ -19,7 +19,6 @@ as a native PS5 title, **LGSH00001** (PPSA99198 in this fork up to v3.0.0-ps5.6,
 | Compile | The lifted game, `host/` and `gpu/vk` for `x86_64-sie-ps5` (Zen 2) | `ps5/build.py` |
 | Link | One executable with RADV linked in, signed as the console's fake SELF | `ps5/tools/link.sh` (PS5_VulkanTemplate's link) |
 | Install | `dist/LGSH00001` to `/data/homebrew/LGSH00001`; `romfs/` is read in place from your `.nup` on the console (`HOS_PS5_NUP`, else `/data/lichii/roms/oot/oot.nup`, else `/data/prosperoeden/roms/oot/oot.nup`) | FTP, `host/ps5/nup_romfs.c` |
-| Button prompts | The builder reads the few game files the icons are drawn from out of your `.nup` and runs `nx2/prompt_assets.py`, as the PC build does: `<title>/prompts/` with every controller's icons. The Controls page's Button prompts row (Auto: the DualSense's) then works; without the folder the game shows the Switch's icons | `ps5/builder/pipeline.py` `prompts`, `host/prompts.c` |
 
 Players do all of it with the Longshot PS5 Builder, a desktop program for Linux and Windows that carries everything but
 the game (`ps5/builder/README.md`). For development, `ps5/builder/build_kit.sh` fetches PS5_Mesa, PS5_PayloadSDK and
@@ -49,10 +48,7 @@ Upstream's Linux build is the base: `host/` with `host/posix`'s Win32 calls, and
 | `hookshot_vk.so` and `libvulkan.so.1` loaded at run time | linked in; `dlopen`/`dlsym` answer from a table | `host/ps5/win32_ps5.c` |
 | Thread and fiber stacks from mmap | reserved in full, 256 KiB backed and grown on fault, freed once the thread has ended; at most 16 MiB (`HOS_PS5_STACK_MB`) | `host/ps5/win32_ps5.c` |
 | futex, gettid, /proc, /sys | `_umtx_op`, `pthread_getthreadid_np`, the console's known layout | `host/posix/win32_posix.c` |
-| A mutex's object looked up by its address at every lock (a per-thread cache, then the shared table) | found by an index kept in the game's own mutex (`HOS_MUTEX_IX`, on here; `=0` is the lookup) | `host/nn_os_sync.c` |
 | `_exit` | the shell's exit (`sceSystemServiceLoadExec("exit")`) | `host/ps5/win32_ps5.c` |
-| Why a run ended is in the log | a few lines that outlive the title, in `/app0/longshot_trace.txt`, each on the disk as it is written: the start, no picture for 2 s and the pictures' return, the memory floor closing the title, an exit the title asked for, a crash's signal with its address (the console's crash report is still made). `HOS_PS5_TRACE=0`: none | `host/ps5/trace_ps5.c` |
-| A new install's Output resolution is 2560x1440 (or the screen's where smaller) | the same; on a PS5 Pro with a 3840x2160 screen, 3200x1800, and Auto's Render resolution is Auto (dynamic): the frame rate of 3840x2160 with about 1 GiB more memory free | `host/hos_wide_size.h`, `gpu/vk/auto_settings.h` |
 
 **Why the window moved.** The console grants no address space at or above 1 TiB, RADV keeps [8, 12) GiB for its
 32-bit window and [256, 512) GiB for device memory, and the platform's heap reserves 16 GiB at 128 GiB. At 64 GiB with
@@ -155,7 +151,7 @@ does.
 
 The code is 26 files from [PS5SX2](https://github.com/Swordpdf/PS5SX2) (`ps5/coreorbis/orbis-shims/lsfg`,
 GPL-3.0-or-later), which took them from the Eden emulator, which took them from
-[lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): 22 as they are in `third_party/lsfg`, and the four changed for Longshot
+[lsfg-vk](https://github.com/PancakeTAS/lsfg-vk): 23 as they are in `third_party/lsfg`, and the three changed for Longshot
 in `gpu/vk/lsfg`. Each folder's `PROVENANCE.md` has the revisions and what was changed. Not built on Windows or Linux:
 `ps5/build.py` alone compiles them.
 

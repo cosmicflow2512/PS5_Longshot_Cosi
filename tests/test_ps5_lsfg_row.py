@@ -1,6 +1,6 @@
 """On the console the Frame generation by row offers Lossless Scaling, with the player's own Lossless.dll there.
 
-third_party/lsfg is PS5SX2's port of the Eden emulator's lsfg-vk as it is, gpu/vk/lsfg its four files changed for Longshot
+third_party/lsfg is PS5SX2's port of the Eden emulator's lsfg-vk as it is, gpu/vk/lsfg its three files changed for Longshot
 (each folder's PROVENANCE.md); its shaders are read from the player's file.
 gpu/vk/fg_by.h says which of the console's two generators a value asks for, never both at once; compiled here alone.
 

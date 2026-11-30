@@ -25,8 +25,7 @@ inline constexpr PageWindow kPageWindows[] = {{0x1000000000ull, 8ull << 30, 0}, 
                                               {0x10000000000ull, 4ull << 30, ((8ull << 30) + (16ull << 30)) >> 12}};
 inline constexpr uint64_t kPageTableEntries = ((8ull << 30) + (16ull << 30) + (4ull << 30)) >> 12;   // (4 KB pages: a device address each)
 #else
-// (PS5: the heap at 16 GiB and the regions below 64 GiB, host/hos.h; spirv_emit_context.cpp has the same under the same switch.
-// The third window is the PC's: NVN's virtual pools from 1 TB (nvn_native.c VBASE) on every platform)
+// (PS5: the heap at 16 GiB and the regions below 64 GiB, host/hos.h; spirv_emit_context.cpp has the same under the same switch)
 inline constexpr PageWindow kPageWindows[] = {{0x400000000ull, 8ull << 30, 0}, {0xf00000000ull, 4ull << 30, (8ull << 30) >> 12},
                                               {0x10000000000ull, 4ull << 30, ((8ull << 30) + (4ull << 30)) >> 12}};
 inline constexpr uint64_t kPageTableEntries = ((8ull << 30) + (4ull << 30) + (4ull << 30)) >> 12;   // (4 KB pages: a device address each)

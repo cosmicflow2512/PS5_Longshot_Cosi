@@ -73,4 +73,3 @@ int hos_oot_teleport_result(int ticket, char *why, size_t why_cap, char *map, si
     return 0;
 }
 void hos_oot_teleport_cancel(int ticket) { (void)ticket; }
-

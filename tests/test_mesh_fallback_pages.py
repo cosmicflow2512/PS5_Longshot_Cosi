@@ -148,9 +148,8 @@ def emission():
     if "page_load" in write or "fallback_pages" in write:
         raise SystemExit("the stores now go through the table: the check and mma_layout.h say they keep the search")
     # (the windows the shader reads are the ones vk_memory.cpp writes, page_table_census.h kPageWindows)
-    # (the PC's windows: the PS5's own, after #else, are the console's guest layout, tests/test_ps5_page_windows.py)
-    pc_emit = re.sub(r"#else\n// \(PS5\).*?#endif\n", "", emit, flags=re.S)
-    consts = dict(re.findall(r"constexpr unsigned long long (kGuestPages\w+) = ([^;]+);", pc_emit))
+    # (the PC's: the first of each name. The console's, under __PROSPERO__, are tests/test_ps5_page_windows.py's)
+    consts = dict(reversed(re.findall(r"constexpr unsigned long long (kGuestPages\w+) = ([^;]+);", emit)))
     value = {k: eval(v.replace("ull", "")) for k, v in consts.items()}
     memory = (ROOT / "gpu/vk/vk_memory.cpp").read_text(encoding="utf-8")
     census = (ROOT / "gpu/vk/page_table_census.h").read_text(encoding="utf-8")

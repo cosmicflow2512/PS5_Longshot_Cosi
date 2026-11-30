@@ -26,7 +26,7 @@ ABOUT = {
     3: "The long step: 30 to 60 minutes on a 6-core PC; 1 to 2 hours with Memory to use at 2 or 3 GB.",
     4: "Under a minute.",
     5: "A few seconds.",
-    6: "The game's shader files read from your .nup (once for each .nup), then listed.",
+    6: "A minute or two.",
 }
 
 

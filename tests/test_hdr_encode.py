@@ -164,7 +164,7 @@ def check_paths():
             "shown_format == VK_FORMAT_A2B10G10R10_UNORM_PACK32" not in native or "tex->format" in native:
         sys.exit("FAIL: do_present does not tell Native HDR by the format the game presents alone")
     # (Native: never the game's image blitted in its image's format; the shot's scale pass told it is PQ as well)
-    image = function(replay, "void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int crop[4], VkImageView view, bool source_srgb, bool allow_scale, OutputTrialSource trial) {")
+    image = function(replay, "void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int crop[4], VkImageView view,\n                              bool source_srgb, bool allow_scale, OutputTrialSource trial, VkFormat framegen_format) {")
     if "} else if (src && !native_pq) {" not in image or \
             "framegen_scale(f.cmd, view, src, sw, sh, crop, rect.w, rect.h, native_pq)" not in image:
         sys.exit("FAIL: present_image can blit Native HDR's picture from its image, or scales it as SDR")
@@ -179,8 +179,6 @@ def check_fsr4():
     # (AMD FSR 4 the same way: while the game presents PQ its context is made HDR, linear, with AMD's auto exposure, and again
     # when that changes; the dispatch then says linear colour, not sRGB, and the engine tells the chain it takes HDR colour)
     fsr4 = (VK / "vk_fsr4.cpp").read_text(encoding="utf-8")
-    if fsr4.startswith("#ifdef __PROSPERO__"):   # (the PS5's own FSR 4.1.2 backend comes first, then #else the PC's: this is the PC's)
-        fsr4 = fsr4[fsr4.index("\n#else\n"):]
     prepare = function(fsr4, "int prepare(")
     if "const bool hdr = hdr_allowed && present_native_pq.load(std::memory_order_relaxed);" not in prepare or \
             'env_switch("RX_VK_FSR4_HDR")' not in prepare or "opts.hdr" in prepare or \

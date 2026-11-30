@@ -19,7 +19,6 @@
 #include "../hos.h"
 #include "../hos_sdl.h"
 #include "platform.h"
-#include "../../gpu/vk/compat/longshot_env.h"   /* (env_int, env_on: the switches' one rule) */
 
 PFN_vkVoidFunction vk_icdGetInstanceProcAddr(VkInstance instance, const char *name);   /* (RADV, linked in) */
 
@@ -58,20 +57,14 @@ static void mode_wanted(void) {
     fclose(f);
 }
 static int window_token;
-void *hos_sdl_window(const char *title, int width, int height) {
-    (void)title, (void)width, (void)height;
+void *hos_sdl_window(const char *title, int width, int height, int hidden) {
+    (void)title, (void)width, (void)height, (void)hidden;   /* (the console's screen is never hidden) */
     mode_wanted();
     return &window_token;
 }
-/* (Longshot v3.0.0's monitors: the console has one display, always the whole screen) */
-struct MkwVkMonitor;
-int hos_sdl_monitor_list(void *window, struct MkwVkMonitor *out, uint32_t *tokens, int cap) {
-    (void)window, (void)out, (void)tokens, (void)cap;
-    return 0;
-}
-uint32_t hos_sdl_window_display(void *window) { (void)window; return UINT32_MAX; }
-int hos_sdl_fullscreen_target(void *window, int on, uint32_t token) { (void)window, (void)on, (void)token; return 1; }
-int hos_sdl_is_fullscreen(void *window) { (void)window; return 1; }
+int hos_sdl_show_window(void *window) { (void)window; return 1; }
+/* (the mouse's cursor over the window, hidden while a controller or the keys are used: the console has none) */
+void hos_sdl_cursor(int shown) { (void)shown; }
 void hos_sdl_fullscreen(void *window, int on) { (void)window, (void)on; }
 void hos_sdl_relative_mouse(void *window, int on) { (void)window, (void)on; }
 int hos_sdl_desktop_size(int *width, int *height) {
@@ -82,6 +75,15 @@ int hos_sdl_desktop_size(int *width, int *height) {
 int hos_sdl_refresh_mhz(void *window) { (void)window; return mode_mhz; }
 void hos_sdl_pixel_size(void *window, int *width, int *height) { (void)window; *width = mode_w, *height = mode_h; }
 void hos_sdl_window_size(void *window, int *width, int *height) { (void)window; *width = mode_w, *height = mode_h; }
+/* (one display, the console's own, always the whole screen: nothing to list and no other to move to) */
+struct MkwVkMonitor;
+int hos_sdl_monitor_list(void *window, struct MkwVkMonitor *out, uint32_t *tokens, int cap) {
+    (void)window, (void)out, (void)tokens, (void)cap;
+    return 0;
+}
+uint32_t hos_sdl_window_display(void *window) { (void)window; return UINT32_MAX; }
+int hos_sdl_fullscreen_target(void *window, int on, uint32_t token) { (void)window, (void)on, (void)token; return 1; }
+int hos_sdl_is_fullscreen(void *window) { (void)window; return 1; }
 void hos_sdl_icon(void *window, const char *png) { (void)window, (void)png; }
 
 /* The plane surface of the display mode of the wanted size, 59.94 Hz where the display offers it (the modes come
@@ -119,7 +121,7 @@ int hos_sdl_vulkan_surface(void *window, void *instance_p, void *surface_out) {
         hos_log("ps5: display mode %ux%u at %u mHz", p->visibleRegion.width, p->visibleRegion.height, p->refreshRate);
         if ((int)p->visibleRegion.width != mode_w || (int)p->visibleRegion.height != mode_h) continue;
         /* (HOS_PS5_HZ=120: that size's 119.88 Hz mode where the screen has one, for made frames past 60 a second) */
-        const int fast = env_int("HOS_PS5_HZ", 0) > 61;
+        const int fast = getenv("HOS_PS5_HZ") && atoi(getenv("HOS_PS5_HZ")) > 61;
         const int is_fast = p->refreshRate >= 61000, has_fast = pick >= 0 && modes[pick].parameters.refreshRate >= 61000;
         if (pick < 0 || (fast ? is_fast && !has_fast : !is_fast && has_fast)) pick = (int)i;
     }
@@ -208,6 +210,8 @@ int hos_sdl_pad_audio_endpoint(void *pad) { (void)pad; return -1; }
 int hos_sdl_pad_headphones(void *pad) { (void)pad; return -1; }
 uint16_t hos_sdl_pad_product(void *pad) { (void)pad; return 0; }
 int hos_sdl_pad_wireless(void *pad) { (void)pad; return -1; }
+/* (a virtual pad is another program's on a PC: the console's pad is the DualSense itself) */
+int hos_sdl_pad_virtual(int32_t id, int open_index) { (void)id; (void)open_index; return 0; }
 int hos_sdl_pad_rumble_triggers(void *pad, uint16_t left, uint16_t right, uint32_t ms) {
     (void)pad, (void)left, (void)right, (void)ms;
     return 0;
@@ -237,12 +241,7 @@ int hos_sdl_pads_list(int32_t *ids, int *opens, int max) {
     ids[0] = 1, opens[0] = 0;
     return 1;
 }
-static int pad_sensors;   /* the motion sensors pad_sdl.c asked on: 1 << HOS_SDL_SENSOR_ACCEL | 1 << HOS_SDL_SENSOR_GYRO */
-void *hos_sdl_pad_open(int what) {
-    (void)what;
-    pad_sensors = 0;   /* (pad_sdl.c asks for the motion sensors afresh after each open) */
-    return &pad_token;
-}
+void *hos_sdl_pad_open(int what) { (void)what; return &pad_token; }
 void hos_sdl_pad_close(void *pad) { (void)pad; }
 int hos_sdl_pad_connected(void *pad) { (void)pad; return (pad_players() & 1) != 0; }
 void hos_sdl_pads_update(void) { pad_poll(&pad_now); }
@@ -270,54 +269,10 @@ void hos_sdl_pad_rumble(void *pad, uint16_t low, uint16_t high, uint32_t ms) {
 int hos_sdl_pad_type(void *pad) { (void)pad; return 0; }
 int hos_sdl_pad_has_effect(void) { return 0; }
 int hos_sdl_pad_effect(void *pad, const void *data, int size) { (void)pad, (void)data, (void)size; return 0; }
-/* The DualSense's motion sensors to the motion controls (host/pad_sdl.c, host/hos_motion.h): the game's gyro aiming, as on
-   a PC with a DualSense through SDL. platform.c turns them on (pad_motion) and reads them with each sample (acceleration in
-   G, angular velocity in rad/s); they are taken here as SDL's axes (+X right, +Y out of the face buttons, +Z toward the
-   player) and units (m/s^2, rad/s), as SavageWind's and EdGlantine's PS5 ports take them. The Motion controls row and its
-   sensitivity and invert rows apply as on a PC. HOS_PS5_GYRO=0: no sensor reported, as before (a pad lying still).
-   The "ps5: pad: motion:" lines (3 s and 20 s after the sensors come on) check the axes: a pad lying face up on a table
-   reads about (0, +1, 0) G when they are SDL's. */
-static double pad_motion_since;   /* when the sensors came on (now_seconds) */
-static int pad_motion_said;       /* the axes' check lines given */
-static int gyro_allowed(void) {
-    static int allowed = -1;
-    if (allowed < 0) {
-        const char *e = getenv("HOS_PS5_GYRO");
-        allowed = !(e && e[0] == '0');
-        if (!allowed) hos_log("ps5: pad: motion sensors not reported (HOS_PS5_GYRO=0)");
-    }
-    return allowed;
-}
-static int sensor_type(int type) { return type == HOS_SDL_SENSOR_ACCEL || type == HOS_SDL_SENSOR_GYRO; }
-int hos_sdl_pad_has_sensor(void *pad, int type) {
-    (void)pad;
-    return sensor_type(type) && gyro_allowed() && (pad_players() & 1) != 0;
-}
-int hos_sdl_pad_sensor_enable(void *pad, int type, int on) {
-    (void)pad;
-    if (!sensor_type(type) || !gyro_allowed()) return 0;
-    const int want = on ? pad_sensors | 1 << type : pad_sensors & ~(1 << type);
-    const int was_on = pad_sensors != 0;
-    if (!pad_motion(want != 0)) return 0;   /* (one switch for both sensors; pad_motion does nothing twice) */
-    if (want && !was_on) pad_motion_since = now_seconds(), pad_motion_said = 0;
-    pad_sensors = want;
-    return 1;
-}
-int hos_sdl_pad_sensor(void *pad, int type, float *data, int n) {
-    (void)pad;
-    if (!data || n < 3 || !sensor_type(type) || !(pad_sensors & 1 << type) || !(pad_players() & 1)) return 0;
-    const float *const v = type == HOS_SDL_SENSOR_ACCEL ? pad_now.accel : pad_now.gyro;
-    const float scale = type == HOS_SDL_SENSOR_ACCEL ? 9.80665f : 1.0f;   /* (G to SDL's m/s^2; rad/s as SDL has them) */
-    for (int i = 0; i < 3; i++) data[i] = v[i] * scale;
-    if (type == HOS_SDL_SENSOR_GYRO && pad_motion_said < 2 &&
-        now_seconds() - pad_motion_since > (pad_motion_said ? 20.0 : 3.0)) {
-        pad_motion_said++;
-        hos_log("ps5: pad: motion: accel (%+.3f, %+.3f, %+.3f) G, gyro (%+.4f, %+.4f, %+.4f) rad/s (lying face up on a table "
-                "the accel reads about (0, +1, 0) when the axes are SDL's)", pad_now.accel[0], pad_now.accel[1],
-                pad_now.accel[2], pad_now.gyro[0], pad_now.gyro[1], pad_now.gyro[2]);
-    }
-    return 1;
-}
+/* shortcut: no motion yet (scePadReadState's sensors); the game sees a pad lying still */
+int hos_sdl_pad_has_sensor(void *pad, int type) { (void)pad, (void)type; return 0; }
+int hos_sdl_pad_sensor_enable(void *pad, int type, int on) { (void)pad, (void)type, (void)on; return 0; }
+int hos_sdl_pad_sensor(void *pad, int type, float *data, int n) { (void)pad, (void)type, (void)data, (void)n; return 0; }
 
 /* ---- (longshot) what hos_sdl.h has gained since the port was written: nothing of it is on the console ---- */
 int hos_sdl_hint_override(const char *name, const char *value) { (void)name, (void)value; return 0; }

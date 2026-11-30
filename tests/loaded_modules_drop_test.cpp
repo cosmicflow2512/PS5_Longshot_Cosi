@@ -118,11 +118,6 @@ FILE* disk_idx = nullptr;
 bool disk_listing = true;
 bool disk_on = true;
 bool disk_zstd = false;
-// (the PS5 port's held writes, vk_progcache.cpp kDiskHold: none here, as off the console)
-constexpr size_t kDiskHold = 0;
-std::atomic<size_t> disk_held{0};
-int64_t disk_end = -1;
-std::vector<uint8_t> disk_pend, idx_pend;
 // (the shader store, as vk_progcache.cpp has it: on when main is given a folder for it)
 spirv_pack::Store store;
 bool store_on = false;

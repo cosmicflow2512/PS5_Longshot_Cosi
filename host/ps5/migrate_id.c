@@ -1,14 +1,13 @@
 /* PS5: what an earlier Longshot title ID left on the console, taken over at the first start under this one.
  *
- * Longshot was PPSA99025 (and PPSA99198 in cosmicflow2512's fork) until it took an ID of its own (ps5/sce_sys/param.json): PPSA99025 is also Need for Speed:
+ * Longshot was PPSA99025 until it took an ID of its own (ps5/sce_sys/param.json): PPSA99025 is also Need for Speed:
  * Underground's (reUndr), and two titles of one ID install over each other (issue #29). A player who installs the new title
  * keeps the old folder, /data/homebrew/PPSA99025, beside it. The first start under the new ID, before anything of the game
  * opens a file:
  *  - copies the player's saves (user/) and settings (longshot_options.ini, language.txt) from the old folder, each file only
  *    where the new folder has none, so nothing the new title has is overwritten and the old folder keeps its own;
  *  - moves the old folder's caches (cache/, the translated shaders; radv-shader-cache/, the driver's pipelines: ~2.3 GB and
- *    a 20-minute first start) into the new one, by a rename on the same disk, where the new folder has none yet; so too the
- *    files the player put there (lossless/, their Lossless.dll; fsr4/, AMD FSR 4's assets);
+ *    a 20-minute first start) into the new one, by a rename on the same disk, where the new folder has none yet;
  *  - leaves /app0/migrated.txt, so it is done once, and moved_to_<new ID>.txt in the old folder; says so on the screen.
  * Only an old folder that is Longshot's (its param.json's contentId names PS5LONGSHOT) is touched: reUndr's PPSA99025 never.
  * HOS_PS5_NO_MIGRATE=1: nothing taken over. */
@@ -20,8 +19,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* (this fork's PPSA99198, v3.0.0-ps5.x up to ps5.6, first: a console that had both keeps the newer's saves and caches) */
-static const char *const kOldIds[] = {"PPSA99198", "PPSA99025"};
+static const char *const kOldIds[] = {"PPSA99025"};
 #define HOMEBREW "/data/homebrew/"
 
 /* a param.json's "titleId" value, into out (empty: none) */
@@ -130,7 +128,7 @@ void hos_ps5_migrate_old_id(void) {
             else if (copy_file(s, t) == 0) copied++;
         }
         if (exists(here)) {
-            for (const char *const *n = (const char *const[]){"cache", "radv-shader-cache", "lossless", "fsr4", NULL}; *n; n++) {
+            for (const char *const *n = (const char *const[]){"cache", "radv-shader-cache", NULL}; *n; n++) {
                 snprintf(s, sizeof s, "%s/%s", old, *n);
                 snprintf(t, sizeof t, "%s/%s", here, *n);
                 if (!exists(s) || exists(t)) continue;
@@ -139,7 +137,7 @@ void hos_ps5_migrate_old_id(void) {
             }
         }
         fprintf(stderr, "[ps5] migrate: from %s: %d files copied (saves and settings), %d already here and kept, %d cache folders "
-                "and player folders moved (HOS_PS5_NO_MIGRATE=1: none)\n", old, copied, kept, moved);
+                "moved (HOS_PS5_NO_MIGRATE=1: none)\n", old, copied, kept, moved);
         snprintf(t, sizeof t, "%s/moved_to_%s.txt", old, own);
         FILE *f = fopen(t, "w");
         if (f) {

@@ -1,4 +1,4 @@
-// Vulkan Memory Allocator (v3.3.0, from Eglantine's CPM cache: nx2/build.py adds its include path): images and
+// Vulkan Memory Allocator (v3.3.0, from Eglantine's CPM cache: builder/crates/build-compile adds its include path): images and
 // device buffers are sub-allocated from large blocks (NVIDIA allows ~4096 allocations, and the imported pools
 // already take about 2400 of them). Its Vulkan functions come from vkGetInstanceProcAddr / vkGetDeviceProcAddr.
 #define VMA_IMPLEMENTATION
@@ -905,23 +905,6 @@ bool system_heap_usage(uint64_t* used, uint64_t* budget) {
         if (!(dev.memory.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) u += b[h].usage, t += b[h].budget;
     *used = u, *budget = t;
     return dev.memory_budget && t != 0;
-}
-
-// (PS5, Lossless Scaling's chain: gpu/vk/lsfg/lsfg_vk.cpp) its images and upload buffers on the renderer's allocator, made here
-// so that they get the rest's priority with RX_VK_MEMORY_PRIORITY on, as every VMA allocation does (tests/test_memory_priority.py)
-VkResult lsfg_vma_image(VmaAllocator allocator, const VkImageCreateInfo& info, VkImage* image, VmaAllocation* allocation) {
-    VmaAllocationCreateInfo aci{};
-    aci.usage = VMA_MEMORY_USAGE_GPU_ONLY;
-    aci.priority = memory_tiers().rest;
-    return vmaCreateImage(allocator, &info, &aci, image, allocation, nullptr);
-}
-VkResult lsfg_vma_upload(VmaAllocator allocator, const VkBufferCreateInfo& info, VkBuffer* buffer, VmaAllocation* allocation,
-                         VmaAllocationInfo* out) {
-    VmaAllocationCreateInfo aci{};
-    aci.usage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-    aci.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
-    aci.priority = memory_tiers().rest;
-    return vmaCreateBuffer(allocator, &info, &aci, buffer, allocation, out);
 }
 
 } // namespace mkwvk

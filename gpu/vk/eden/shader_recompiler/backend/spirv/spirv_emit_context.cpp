@@ -1134,7 +1134,7 @@ constexpr unsigned long long kGuestPagesBase2 = 0xf00000000ull;
 constexpr unsigned long long kGuestPagesBytes2 = 4ull << 30;
 #endif
 // (and a third, after the second's: NVN's virtual pools from 1 TB (nvn_native.c VBASE), their entries the memory behind each
-// virtual page, written where a storage buffer there is bound (vk_memory.cpp memory_table_cover))
+// virtual page, written where a storage buffer there is bound (vk_memory.cpp memory_table_cover). The console's too)
 constexpr unsigned long long kGuestPagesBase3 = 0x10000000000ull;
 constexpr unsigned long long kGuestPagesBytes3 = 4ull << 30;
 
@@ -2594,7 +2594,10 @@ void EmitContext::DefineSharedWarp() {
     OpLoopMerge(done, next, spv::LoopControlMask::DontUnroll);
     OpBranch(body);
     AddLabel(body);
-    const Id seen{OpAtomicLoad(U32[1], pointer, Const(static_cast<u32>(spv::Scope::Workgroup)), u32_zero_value)};
+    // Observing the arrivals also acquires the data published by their RMW chain.
+    const auto semantics{spv::MemorySemanticsMask::Acquire | spv::MemorySemanticsMask::WorkgroupMemory};
+    const Id seen{OpAtomicLoad(U32[1], pointer, Const(static_cast<u32>(spv::Scope::Workgroup)),
+                               Const(static_cast<u32>(semantics)))};
     const Id count{OpLoad(U32[1], waited)};
     const Id go{OpLogicalOr(U1, OpIEqual(U1, OpBitwiseAnd(U32[1], seen, lanes), lanes),
                             OpUGreaterThanEqual(U1, count, Const(WARP_WAIT)))};

@@ -1,6 +1,7 @@
 /* The widescreen picture's size, worked out the same way by host/hos_main.c (hos_wide_out, at the start) and by the Insert
    menu's Output and Render resolution rows (gpu/vk/vk_menu.cpp, the sizes they show): the Output resolution's height kept, the
-   width at the screen's ratio (whole multiples of 8 pixels), then at most hos_wide_max_px() pixels with the shape kept.
+   width at the screen's ratio (whole multiples of 8 pixels), then at most hos_wide_max_px() pixels with the shape kept
+   (hos_wide_picture keeps an output that is already a valid size of that shape, such as 7680 x 2160).
    Header only, C and C++. */
 #ifndef HOS_WIDE_SIZE_H
 #define HOS_WIDE_SIZE_H
@@ -9,9 +10,12 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-/* The host and the menu accept the same custom output shapes and pixel budget. */
+/* The host and the menu accept the same custom output shapes and pixel budget. The budget is 7680 x 2160's
+   pixels (a 32:9 monitor's native size, the 57-inch dual-4K picture). It was 5120 x 2880's: 7680 x 2160 is past
+   that, so the menu dropped the mode and offered 6256 x 1760, the 32:9 shape scaled to 5120 x 2160's pixels.
+   5120 x 2880 and every smaller accepted size still fit. 7680 x 4320 does not. */
 static inline int hos_output_size_valid(uint32_t w, uint32_t h) {
-    return w >= 640 && h >= 360 && (uint64_t)w * h <= 5120ULL * 2880 &&
+    return w >= 640 && h >= 360 && (uint64_t)w * h <= 7680ULL * 2160 &&
            (uint64_t)w * 4 >= (uint64_t)h * 5 && (uint64_t)w * 9 <= (uint64_t)h * 48;
 }
 
@@ -23,28 +27,8 @@ static inline int hos_output_size_valid(uint32_t w, uint32_t h) {
    16:9 size too; 1280 x 800 and 1920 x 1200 did so before. A screen not known (0 x 0), or of no size the game takes, gets
    2560 x 1440 too. host/nn_applet.c at boot and the Insert menu's first start (gpu/vk/vk_menu.cpp menu_init) take it alike,
    so the run and the menu agree with no restart. */
-/* (PS5 Pro) Its size when none is chosen: 3200 x 1800 on a 16:9 screen of 3840 x 2160 or more, else as it is. On a PS5 Pro
-   with a 3840 x 2160 screen (2026-11-21, AMD FSR 3.1, an evening's play in the same areas) 3200 x 1800 ran at 3840 x
-   2160's frame rate or a little over it (31-38 fps against 30-35), with about 1 GiB more of the title's memory free at the
-   same age of the session, the driver's video memory at its allowance and not half over it (2.6 against 3.8 of 2.5 GB),
-   and no texture made smaller in its first ten minutes where 3840 x 2160 made them smaller from the second. 2560 x 1440
-   leaves more memory still, for a softer picture. *w x *h: the size as hos_output_default has it, changed or not */
-static inline void hos_output_pro(uint32_t sw, uint32_t sh, uint32_t *w, uint32_t *h) {
-    sw &= ~7u, sh &= ~7u;
-    const double r = sh ? (double)sw / (double)sh : 0.0, game = 16.0 / 9.0;   /* (16:9 within 1 %: hos_output_own_shape's) */
-    if ((uint64_t)sw * sh >= 3840ULL * 2160 && r <= game * 1.01 && r >= game * 0.99) *w = 3200, *h = 1800;
-}
-#ifdef __PROSPERO__
-#ifdef __cplusplus
-extern "C"
-#endif
-int hos_ps5_pro_mode(void);   /* (host/ps5/win32_ps5.c: the title has the Pro's memory) */
-#endif
 static inline void hos_output_default(uint32_t sw, uint32_t sh, uint32_t *w, uint32_t *h) {
     *w = 2560, *h = 1440;
-#ifdef __PROSPERO__
-    if (hos_ps5_pro_mode()) hos_output_pro(sw, sh, w, h);
-#endif
     sw &= ~7u, sh &= ~7u;
     if ((uint64_t)sw * sh < 2560ULL * 1440 && hos_output_size_valid(sw, sh)) *w = sw, *h = sh;
 }
@@ -103,6 +87,21 @@ static inline void hos_wide_size(unsigned out_h, double r, double max_px, unsign
         ow = (unsigned)(oh * r / 8) * 8;
     }
     *w = ow, *h = oh;
+}
+
+/* The picture for an output of ow x oh drawn at ratio r (hos_wide_clamp's), at most max_px pixels (hos_wide_size).
+   An output that is already that shape and a size the game accepts keeps its own pixels when that is more than
+   max_px: 7680 x 2160, so a 32:9 monitor's native mode is not scaled to 6256 x 1760. Widening a smaller 16:9
+   output (3840 x 2160 at 32:9 on a 5120 x 1440 screen) is a different shape from its output and stays on the
+   5120 x 2160 budget. An explicit HOS_WIDE_MAX_PX is the budget for a native output too. */
+static inline void hos_wide_picture(unsigned ow, unsigned oh, double r, double max_px, unsigned *w, unsigned *h) {
+    const char *e = getenv("HOS_WIDE_MAX_PX");
+    hos_wide_size(oh, r, max_px, w, h);
+    if (e && atof(e) >= 640.0 * 360.0) return;
+    if (!oh || !hos_output_size_valid(ow, oh)) return;
+    const double got = (double)ow / (double)oh;
+    const double off = got > r ? got / r - 1.0 : r / got - 1.0;
+    if (off <= 0.02 && (uint64_t)ow * oh > (uint64_t)(*w) * (*h)) *w = ow, *h = oh;
 }
 
 #endif

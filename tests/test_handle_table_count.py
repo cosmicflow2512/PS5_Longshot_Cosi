@@ -169,7 +169,6 @@ def main():
     root = a.source_root
     info_h = (root / 'gpu/vk/eden/shader_recompiler/shader_info.h').read_text(encoding='utf-8')
     shader = (root / 'gpu/vk/vk_shader.cpp').read_text(encoding='utf-8')
-    binding_h = (root / 'gpu/vk/storage_binding.h').read_text(encoding='utf-8')   # (where a binding starts: PS5_Hookshot #55)
     # (the count's two functions are cut where the source has them: without them stage_handles is main's, and the check
     # fails on the leftovers, which is the bug)
     optional = [block(shader, sig) for sig in ('uint32_t handle_table_live(', 'bool handle_table_count_on()') if sig in shader]
@@ -180,8 +179,9 @@ def main():
         info_h[info_h.index('inline constexpr u32 kSimTurfStorageBit'):info_h.index('[[nodiscard]] constexpr u32 SimTurfStorageOrig(')],
         block(info_h, '[[nodiscard]] constexpr u32 SimTurfStorageOrig('),
         '}',
-        'uint64_t storage_binding_align() { return 16; }   // (vk_internal.h\'s: a PC\'s; 256 on the console)',
-        block(binding_h, 'constexpr uint64_t storage_binding_start('),
+        # (where a binding starts, storage_binding.h, at a PC's 16 bytes: this check's addresses are on that boundary)
+        block((root / 'gpu/vk/storage_binding.h').read_text(encoding='utf-8'), 'constexpr uint64_t storage_binding_start('),
+        'uint64_t storage_binding_align() { return 16; }',
         block(shader, 'uint64_t stage_storage_base('),
         block(shader, 'uint32_t stage_storage_word('),
         *optional,

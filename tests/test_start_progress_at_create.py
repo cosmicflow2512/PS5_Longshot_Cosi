@@ -200,9 +200,7 @@ def main():
             ("if (!kv.second.empty() && (kv.second[0].kind & 4)) taken.emplace(kv.first, kv.second);" in steps and
              "start_steps::create_steps(taken, programs)" in steps,
              "program_cache_fallback_steps does not count what program_cache_load_some(..., fallbacks) takes"),
-            # (PS5_Hookshot #47: fallbacks_ready, false on a prepared console alone; every other start passes true as before)
-            (("}, false, true);" in at_create or ("}, false, fallbacks_ready);" in at_create and "bool fallbacks_ready = true;" in at_create))
-             and "const size_t total = pass->fallbacks.size() + pass->kept.size();" in at_create,
+            ("}, false, true);" in at_create and "const size_t total = pass->fallbacks.size() + pass->kept.size();" in at_create,
              "precompile_at_create counts its steps another way than start_steps::create_steps")):
         if not ok:
             raise SystemExit("FAIL: " + what)

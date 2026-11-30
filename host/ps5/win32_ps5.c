@@ -30,7 +30,6 @@
 
 #include "win32_ps5.h"
 #include "zero_first.h"
-#include "../../gpu/vk/compat/longshot_env.h"   /* (env_int, env_on: the switches' one rule) */
 
 #undef dlopen
 #undef dlsym
@@ -62,9 +61,6 @@ void hos_ps5_klog_now(const char *fmt, ...) {
     line[n] = '\n', line[n + 1] = 0;
     sceKernelDebugOutText(0, line);
 }
-/* (host/ps5/trace_ps5.c: a line in /app0/longshot_trace.txt, on the disk when it returns) */
-void hos_ps5_trace(const char *fmt, ...);
-void hos_ps5_trace_start(void);
 
 /* ---- the guest window ---------------------------------------------------------------------------------------- */
 enum { U_RESERVED = 0, U_COMMITTED = 1 };
@@ -142,7 +138,8 @@ static int zero_first_on(void) {
    the order as it was (HOS_PS5_ZERO_FIRST=0) it widens the time in which the game reaches the unit before its zeros, to
    see whether the stores lost there are what ends the game as a save loads; with the order on there is no such time */
 static void zero_wait(void) {
-    const int us = env_int("HOS_PS5_ZERO_WAIT_US", 0);
+    const char *e = getenv("HOS_PS5_ZERO_WAIT_US");
+    const int us = e ? atoi(e) : 0;
     if (us <= 0) return;
     const double until = now_ms() + us / 1000.0;
     while (now_ms() < until) {}
@@ -553,8 +550,8 @@ static void *thread_trampoline(void *p) {
 static size_t stack_cap(void) {
     static size_t cap;
     if (!cap) {
-        const int mb = env_int("HOS_PS5_STACK_MB", 16);
-        cap = (size_t)(mb > 0 ? mb : 16) << 20;
+        const char *e = getenv("HOS_PS5_STACK_MB");
+        cap = (size_t)(e && atoi(e) > 0 ? atoi(e) : 16) << 20;
     }
     return cap;
 }
@@ -642,7 +639,6 @@ uintptr_t hos_ps5_exe_base(void) {
 /* ---- the end: the shell closes the title (exit() and _exit are a crash report) ---- */
 void hos_ps5_exit(int code) {
     fprintf(stderr, "[ps5] exit %d: asking the shell to close the title\n", code);
-    hos_ps5_trace("exit %d: the title asked the console to close it", code);
     fflush(NULL);
     (void)sceSystemServiceLoadExec("exit", NULL);
     for (;;) sceKernelUsleep(100000);
@@ -722,7 +718,8 @@ static void *quit_watch(void *unused) {
     int restart_at = 0;
     for (int ticks = 0;; ticks++) {
         if (ticks == 4) {   /* (read 2 s in: this thread starts before longshot_env.txt and the run's switches are set) */
-            restart_at = hos_ps5_restarted ? 0 : env_int("HOS_PS5_TEST_RESTART", 0);
+            const char *t = getenv("HOS_PS5_TEST_RESTART");
+            restart_at = t && !hos_ps5_restarted ? atoi(t) : 0;
         }
         if (restart_at > 0 && ticks == restart_at * 2) hos_ps5_restart("HOS_PS5_TEST_RESTART");
         sceKernelUsleep(500000);
@@ -847,11 +844,13 @@ __attribute__((constructor)) void hos_ps5_clock_init(void) {
     fprintf(stderr, "[ps5] clock: the time stamp counter at %llu Hz\n", (unsigned long long)hz);
 }
 
-/* The game's package on the console: HOS_PS5_NUP, else the copy an emulator there already keeps, so one 25 GB file serves
-   both: EglantinePS5's folder (under the name its dump has), PS5_Lichii's, then the one that had before 2026-11-10 (when
-   none is there, the first, for the message). */
+/* The game's package on the console: HOS_PS5_NUP, else Longshot's own folder (/data/longshot/oot.nup: a player with no
+   emulator installed has nowhere else to put it, and the player's longshot_env.txt takes no paths), else the copy an
+   emulator there already keeps, so one 25 GB file serves both: EglantinePS5's folder (under the name its dump has),
+   PS5_Lichii's, then the one that had before 2026-11-10 (when none is there, the first, for the message). */
 const char *hos_ps5_nup(void) {
     static const char *const places[] = {
+        "/data/longshot/oot.nup",
         "/data/eglantineps5/roms/The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup",
         "/data/eglantineps5/roms/oot.nup", "/data/lichii/roms/oot/oot.nup", "/data/prosperoeden/roms/oot/oot.nup"};
     const char *set = getenv("HOS_PS5_NUP");
@@ -1247,10 +1246,6 @@ static void notify_player(const char *text) {   /* (a notification on the consol
     (void)sceKernelSendNotificationRequest(0, &note, sizeof note, 0);
 }
 void hos_ps5_notify(const char *text) { notify_player(text); }   /* (host/ps5/migrate_id.c) */
-/* (hos_wide_size.h, gpu/vk/vk_main.cpp: the Pro's defaults) The title was started with the Pro's memory: 13,232 MiB of
-   direct memory, against 12,016 as a base-generation process (a folder made for the base console runs so on a Pro too:
-   ps5/builder/pipeline.py MODELS) */
-int hos_ps5_pro_mode(void) { return sceKernelGetDirectMemorySize() >= (12624ull << 20); }
 static uint64_t floor_bytes(void) {
     const char *e = getenv("HOS_PS5_MEM_FLOOR_MB");
     return (e && *e ? strtoull(e, NULL, 10) : 192) << 20;
@@ -1280,12 +1275,6 @@ static void *memory_floor_watch(void *unused) {
                     (unsigned long long)(floor >> 20), (unsigned long long)(sceKernelGetDirectMemorySize() >> 20),
                     (unsigned long long)(committed_bytes >> 20), (unsigned long long)(heap.mapped_bytes >> 20),
                     (unsigned long long)(__atomic_load_n(&radv_ps5_allocated_bytes, __ATOMIC_RELAXED) >> 20));
-            hos_ps5_trace("memory floor: %llu MiB of direct memory free (largest piece %llu MiB, %llu pieces), under the floor "
-                          "of %llu MiB: the title closes itself (guest pages %llu MiB, heap %llu MiB, the driver's buffers %llu MiB)",
-                          (unsigned long long)(room >> 20), (unsigned long long)(largest >> 20), (unsigned long long)pieces,
-                          (unsigned long long)(floor >> 20), (unsigned long long)(committed_bytes >> 20),
-                          (unsigned long long)(heap.mapped_bytes >> 20),
-                          (unsigned long long)(__atomic_load_n(&radv_ps5_allocated_bytes, __ATOMIC_RELAXED) >> 20));
             {   /* (what the first start's pipeline build has under way, if it is building: gpu/vk/vk_draw.cpp) */
                 extern void rx_vk_inflight(char *out, size_t n) __attribute__((weak));
                 char inflight[1024];
@@ -1312,7 +1301,6 @@ static void *memory_floor_watch(void *unused) {
 }
 /* (host/hos_main.c: after longshot_env.txt is read, which may set the floor) */
 void hos_ps5_memory_floor_start(void) {
-    hos_ps5_trace_start();   /* (its own switch, HOS_PS5_TRACE; before the floor's: the trace is there with the floor off too) */
     if (!floor_bytes()) {
         fprintf(stderr, "[ps5] memory floor: off (HOS_PS5_MEM_FLOOR_MB=0)\n");
         return;
@@ -1352,10 +1340,9 @@ static uint64_t zero_units_now(uint64_t *ahead) {
 
 /* ---- HOS_PS5_CPU=1: the whole process's CPU use every 5 s (every thread, the ones the sampler cannot see too) ---- */
 #include <sys/resource.h>
-#include "../../gpu/vk/compat/longshot_env.h"   /* (env_on: the switches' one rule) */
 static void *cpu_meter(void *unused) {
     (void)unused;
-    if (env_on("HOS_PS5_ZERO_SCAN")) {
+    if (getenv("HOS_PS5_ZERO_SCAN")) {
         uint8_t *marks = calloc(GUEST_UNITS, 1);
         pthread_mutex_lock(&window_lock);
         unit_ahead = marks;
@@ -1383,7 +1370,7 @@ static void *cpu_meter(void *unused) {
             pthread_mutex_lock(&window_lock);
             const uint64_t kept = (uint64_t)free_count * UNIT, ahead = (uint64_t)(block_end - block_next);
             pthread_mutex_unlock(&window_lock);
-            if (env_on("HOS_PS5_ZERO_SCAN")) {
+            if (getenv("HOS_PS5_ZERO_SCAN")) {
                 const double z0 = now_ms();
                 uint64_t ahead = 0;
                 const uint64_t zero = zero_units_now(&ahead);
