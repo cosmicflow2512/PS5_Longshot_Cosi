@@ -46,6 +46,8 @@ jobs:
           fetch-depth: 0
       - name: The packages the build needs
         run: sudo bash ps5/builder/build_kit.sh --install-packages
+      - name: Rust, the repository's (mise.toml), with rust-src for the console's standard library (ps5/tools/build-rust.sh)
+        run: rustup toolchain install 1.99.1 --profile minimal --component rust-src && rustup default 1.99.1
       - name: What an earlier run fetched and built
         uses: actions/cache@v4
         with:
@@ -90,6 +92,8 @@ jobs:
         run: mkdir -p dist && tar -C dist -xf kit.tar && rm kit.tar
       - name: What the packaging needs
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++ libxcb-cursor0 xz-utils
+      - name: Rust, the repository's (mise.toml), with the Windows target longshot-builder is cross-built for (package.py)
+        run: rustup toolchain install 1.99.1 --profile minimal --target x86_64-pc-windows-gnullvm && rustup default 1.99.1
       - name: Linux, the AppImage
         run: python3 -I ps5/builder/package.py --system linux-x64
       - name: Windows, the portable folder
