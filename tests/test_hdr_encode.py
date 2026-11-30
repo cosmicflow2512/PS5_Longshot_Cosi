@@ -179,6 +179,8 @@ def check_fsr4():
     # (AMD FSR 4 the same way: while the game presents PQ its context is made HDR, linear, with AMD's auto exposure, and again
     # when that changes; the dispatch then says linear colour, not sRGB, and the engine tells the chain it takes HDR colour)
     fsr4 = (VK / "vk_fsr4.cpp").read_text(encoding="utf-8")
+    if fsr4.startswith("#ifdef __PROSPERO__"):   # (the PS5's own FSR 4.1.2 backend comes first, then #else the PC's: this is the PC's)
+        fsr4 = fsr4[fsr4.index("\n#else\n"):]
     prepare = function(fsr4, "int prepare(")
     if "const bool hdr = hdr_allowed && present_native_pq.load(std::memory_order_relaxed);" not in prepare or \
             'env_switch("RX_VK_FSR4_HDR")' not in prepare or "opts.hdr" in prepare or \

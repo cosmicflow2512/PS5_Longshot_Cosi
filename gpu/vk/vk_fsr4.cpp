@@ -76,10 +76,14 @@ std::vector<std::pair<std::string, std::string>> candidate_dirs() {
     const std::string second_var = want_int8 ? "lite" : "int8";
     for (const std::string& v : {first_var, second_var}) {
         out.emplace_back(v, "/app0/fsr4/" + v);
-        out.emplace_back(v, "/data/longshot/PPSA99025/fsr4/" + v);
+        out.emplace_back(v, "/data/longshot/LGSH00001/fsr4/" + v);
+        out.emplace_back(v, "/data/longshot/PPSA99198/fsr4/" + v);   // (the title's ID before LGSH00001: a folder set up then)
+        out.emplace_back(v, "/data/longshot/PPSA99025/fsr4/" + v);   // (the title's ID before 10455cd: a folder set up then)
         out.emplace_back(v, "/data/eglantineps5/user/fsr4/" + v);
     }
     out.emplace_back("direct", "/app0/fsr4");
+    out.emplace_back("direct", "/data/longshot/LGSH00001/fsr4");
+    out.emplace_back("direct", "/data/longshot/PPSA99198/fsr4");
     out.emplace_back("direct", "/data/longshot/PPSA99025/fsr4");
     return out;
 }
@@ -105,7 +109,7 @@ bool load() {
         }
     }
     if (r.dir.empty()) {
-        logf("vk: AMD FSR 4: no asset set found under /app0/fsr4 or /data/longshot/PPSA99025/fsr4");
+        logf("vk: AMD FSR 4: no asset set found under /app0/fsr4 or /data/longshot/LGSH00001/fsr4");
         return fail(FSR_NO_LIBRARY);
     }
 
@@ -295,6 +299,14 @@ void fsr4_probe() {
 }
 void fsr4_close() {}
 bool fsr4_wants_descriptor_buffer() { return false; }
+// (v3.2.0's model row and --prepare-shaders warm-up) The PS5 runs FSR 4.1.2's INT8 network only (Lite), from the shaders
+// bundled under /app0/fsr4: there is no model to choose, so the row stays hidden (fsr4_lite_available false:
+// upscaler_rows.h fsr4_model_shown) and the env switch is not read; nothing to warm up before gameplay
+int fsr4_model_env() { return -1; }
+Fsr4Model fsr4_model() { return FSR4_MODEL_LITE; }
+bool fsr4_lite_available() { return false; }
+void fsr4_set_model(Fsr4Model) {}
+void fsr4_prepare_shaders() {}
 
 }   // namespace mkwvk
 #else
