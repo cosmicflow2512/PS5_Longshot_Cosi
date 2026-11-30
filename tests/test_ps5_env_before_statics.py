@@ -58,7 +58,7 @@ def main():
         failures.append("host/hos_main.c: no constructor reads longshot_env.txt before the C++ objects are made")
     loader = host[host.index("static void load_longshot_env(void) {"):]
     loader = loader[:loader.index("\n}\n")]
-    if not re.search(r'#ifdef __PROSPERO__[^\n]*\n\s*snprintf\(path, sizeof path, "/app0/longshot_env.txt"\);\n#else', loader):
+    if not re.search(r'#ifdef __PROSPERO__[^\n]*\n\s*snprintf\(path, sizeof path, "/app0/longshot_env.txt"\);\n(?:\s*f = fopen\(path, "r"\);\n)?#else', loader):
         failures.append("host/hos_main.c: the console's file is not named by its fixed path (the game's path is not known "
                         "before main)")
     with tempfile.TemporaryDirectory(prefix="ps5-env-statics-") as tmp:
