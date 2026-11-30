@@ -173,7 +173,8 @@ def sources():
     if "GetEnvironmentStringsW()" not in function(relaunch, "void hos_relaunch_keep_env(void) {"):
         raise SystemExit("hos_relaunch.c: hos_relaunch_keep_env does not keep the environment block")
     hos_main = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
-    keep, load = hos_main.find("hos_relaunch_keep_env();"), hos_main.find("load_longshot_env();")
+    # (main's read, not the console's early constructor before main: load_longshot_env_early, which a PS5 build alone has)
+    keep, load = hos_main.find("hos_relaunch_keep_env();"), hos_main.find("\n    load_longshot_env();")
     if keep < 0 or keep > load:
         raise SystemExit("hos_main.c: the environment is not kept before longshot_env.txt is read")
 
