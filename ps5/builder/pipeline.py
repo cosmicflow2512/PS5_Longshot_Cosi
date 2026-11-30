@@ -478,6 +478,33 @@ def shader_lists(kit, work, game, app, builder, jobs):
          "--game", game, "--work", work, "--out", app, "--jobs", str(jobs)], env=builder_env(), what="listing the game's shaders")
 
 
+def prompts(kit, work, game, app, builder, jobs):
+    """(longshot-builder dev console-prompts) the button prompts of other controllers in the title folder's prompts/
+    (host/prompts.c, the menu's Button prompts row): the game's icon font and textures redrawn for each controller, as a PC
+    build's finish makes them. Without the folder the game shows the Switch's icons whatever the row says. Optional: a build
+    without them is the same game. After shader_lists, whose index of the .nup it reads"""
+    index, romfs = os.path.join(work, "index"), os.path.join(game, "romfs")
+    source = ["--index", index] if os.path.isfile(game) else ["--romfs", romfs]
+    if not os.path.isdir(source[1]):
+        say("button prompts: not made (no romfs read from %s): the game shows the Switch's icons" % game)
+        return
+    made = os.path.join(work, "prompts")
+    shutil.rmtree(made, ignore_errors=True)
+    r = subprocess.run([builder, "dev", "console-prompts"] + source + ["--repo", os.path.join(kit, "src"), "--out", made,
+                                                                       "--cache", os.path.join(work, "prompts-cache"),
+                                                                       "--jobs", str(jobs)],
+                       env=builder_env(), capture_output=True, text=True)
+    lines = (r.stdout + r.stderr).strip().splitlines()
+    if r.returncode or not os.path.isfile(os.path.join(made, "External.bfotf")):
+        shutil.rmtree(os.path.join(app, "prompts"), ignore_errors=True)
+        say("button prompts: not made (%s): the game shows the Switch's icons" % (lines[-1] if lines else "exit %d" % r.returncode))
+        return
+    shutil.rmtree(os.path.join(app, "prompts"), ignore_errors=True)
+    shutil.copytree(made, os.path.join(app, "prompts"))
+    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(os.path.join(app, "prompts")) for f in fs)
+    say("%s; every controller's icons in prompts/ (%d MB): the menu's Button prompts row chooses" % (lines[-1], size >> 20))
+
+
 def build(a):
     kit = find_kit(a.kit)
     info = json.load(open(os.path.join(kit, "kit.json")))
@@ -503,6 +530,7 @@ def build(a):
     elf = link(kit, info, work, objects, lld, nm)
     app = title(kit, info, work, elf, native, out, a.model)
     shader_lists(kit, work, game, app, builder, a.jobs or default_jobs())
+    prompts(kit, work, game, app, builder, a.jobs or default_jobs())
     say("@@done " + app)
     return app
 

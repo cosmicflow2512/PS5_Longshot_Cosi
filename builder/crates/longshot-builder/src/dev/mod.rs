@@ -2,6 +2,7 @@
 //!
 //! - `discover`: the image's functions, their counts and the time they take (discover.rs);
 //! - `console-lists`: the two shader lists a console title folder carries (console_lists.rs);
+//! - `console-prompts`: the other controllers' button prompts for a console title folder (console_prompts.rs);
 //! - `sites`: the build's hook sites, read, resolved and placed over the image's own discovery (sites_cmd.rs);
 //! - `lift`: the whole lift, from the image to gen/ (lift_cmd.rs, the `lift` crate's `whole`);
 //! - `profile`: a run's counts as a guest profile (profile_cmd.rs);
@@ -15,6 +16,7 @@
 use std::process::ExitCode;
 
 mod console_lists;
+mod console_prompts;
 mod discover;
 mod lift_cmd;
 mod profile_cmd;
@@ -26,6 +28,8 @@ const USAGE: &str = "usage: longshot-builder dev discover --image <dir>
        longshot-builder dev sites --image <dir> --tables <game>
        longshot-builder dev console-lists (--index <folder> | --romfs <folder>) --repo <dir> --out <folder>
                                           [--leave-out <name>,...] [--jobs N]
+       longshot-builder dev console-prompts (--index <folder> | --romfs <folder>) --repo <dir> --out <folder>
+                                            --cache <folder> [--jobs N]
        longshot-builder dev lift (--work <dir> | --image <dir> --gen <dir>) [--repo <dir> | --host <dir> --tables <dir>]
                                  [--exefs <dir> | --npdm <file>] [--entries <file>] [--devirt <file>]
                                  [--profile-generate | --profile <file> [--hot-share F] [--hot-max N]]
@@ -70,6 +74,7 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     match args.first().map(String::as_str) {
         Some("console-lists") => console_lists::run(&args[1..]),
+        Some("console-prompts") => console_prompts::run(&args[1..]),
         Some("discover") => discover::run(&args[1..]),
         Some("sites") => sites_cmd::run(&args[1..]),
         Some("site-hooks") => site_hooks::run(&args[1..]),

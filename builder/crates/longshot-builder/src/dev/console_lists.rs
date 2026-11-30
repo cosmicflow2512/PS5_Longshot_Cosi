@@ -79,13 +79,19 @@ fn parse(args: &[String]) -> std::result::Result<Args, String> {
 }
 
 fn open(a: &Args) -> Result<Box<dyn Romfs>> {
-    if let Some(dir) = &a.index {
+    open_romfs(a.index.as_deref(), a.romfs.as_deref())
+}
+
+/// The game's romfs: by the index `longshot-builder index` wrote into `index` (a .nup), else the unpacked `romfs` folder
+/// (console_prompts.rs reads it the same way).
+pub(super) fn open_romfs(index: Option<&Path>, romfs: Option<&Path>) -> Result<Box<dyn Romfs>> {
+    if let Some(dir) = index {
         let idx = dir.join(INDEX_FILE);
         let head = std::fs::read(&idx).map_err(|e| Error::io(&idx, e))?;
         let identity = build_core::key::sha1_hex(&head[..head.len().min(0x40)]);
         return Ok(Box::new(Indexed { index: Index::open(&idx)?, identity }));
     }
-    Ok(Box::new(Folder::new(a.romfs.as_deref().unwrap_or(Path::new(".")))?))
+    Ok(Box::new(Folder::new(romfs.unwrap_or(Path::new(".")))?))
 }
 
 fn write(path: &Path, data: &[u8]) -> Result<()> {
