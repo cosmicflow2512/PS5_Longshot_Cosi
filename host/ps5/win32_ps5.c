@@ -27,6 +27,7 @@
 #include <ps5platform/kernel.h>
 #include <ps5platform/shm.h>
 #include <ps5platform/heap.h>
+#include "../../gpu/vk/compat/longshot_env.h"   /* (env_int, env_on: the switches' one rule) */
 
 #include "win32_ps5.h"
 #include "zero_first.h"
@@ -141,8 +142,7 @@ static int zero_first_on(void) {
    the order as it was (HOS_PS5_ZERO_FIRST=0) it widens the time in which the game reaches the unit before its zeros, to
    see whether the stores lost there are what ends the game as a save loads; with the order on there is no such time */
 static void zero_wait(void) {
-    const char *e = getenv("HOS_PS5_ZERO_WAIT_US");
-    const int us = e ? atoi(e) : 0;
+    const int us = env_int("HOS_PS5_ZERO_WAIT_US", 0);
     if (us <= 0) return;
     const double until = now_ms() + us / 1000.0;
     while (now_ms() < until) {}
@@ -553,8 +553,8 @@ static void *thread_trampoline(void *p) {
 static size_t stack_cap(void) {
     static size_t cap;
     if (!cap) {
-        const char *e = getenv("HOS_PS5_STACK_MB");
-        cap = (size_t)(e && atoi(e) > 0 ? atoi(e) : 16) << 20;
+        const int mb = env_int("HOS_PS5_STACK_MB", 16);
+        cap = (size_t)(mb > 0 ? mb : 16) << 20;
     }
     return cap;
 }
@@ -725,8 +725,7 @@ static void *quit_watch(void *unused) {
     int restart_at = 0;
     for (int ticks = 0;; ticks++) {
         if (ticks == 4) {   /* (read 2 s in: this thread starts before longshot_env.txt and the run's switches are set) */
-            const char *t = getenv("HOS_PS5_TEST_RESTART");
-            restart_at = t && !hos_ps5_restarted ? atoi(t) : 0;
+            restart_at = hos_ps5_restarted ? 0 : env_int("HOS_PS5_TEST_RESTART", 0);
         }
         if (restart_at > 0 && ticks == restart_at * 2) hos_ps5_restart("HOS_PS5_TEST_RESTART");
         sceKernelUsleep(500000);
@@ -1285,6 +1284,10 @@ static void notify_player(const char *text) {   /* (a notification on the consol
     (void)sceKernelSendNotificationRequest(0, &note, sizeof note, 0);
 }
 void hos_ps5_notify(const char *text) { notify_player(text); }   /* (host/ps5/migrate_id.c) */
+/* (hos_wide_size.h, gpu/vk/vk_main.cpp: the Pro's defaults) The title was started with the Pro's memory: 13,232 MiB of
+   direct memory, against 12,016 as a base-generation process (a folder made for the base console runs so on a Pro too:
+   ps5/builder/pipeline.py MODELS) */
+int hos_ps5_pro_mode(void) { return sceKernelGetDirectMemorySize() >= (12624ull << 20); }
 static uint64_t floor_bytes(void) {
     const char *e = getenv("HOS_PS5_MEM_FLOOR_MB");
     return (e && *e ? strtoull(e, NULL, 10) : 192) << 20;
@@ -1388,7 +1391,7 @@ static uint64_t zero_units_now(uint64_t *ahead) {
 #include <sys/resource.h>
 static void *cpu_meter(void *unused) {
     (void)unused;
-    if (getenv("HOS_PS5_ZERO_SCAN")) {
+    if (env_on("HOS_PS5_ZERO_SCAN")) {
         uint8_t *marks = calloc(GUEST_UNITS, 1);
         pthread_mutex_lock(&window_lock);
         unit_ahead = marks;
@@ -1416,7 +1419,7 @@ static void *cpu_meter(void *unused) {
             pthread_mutex_lock(&window_lock);
             const uint64_t kept = (uint64_t)free_count * UNIT, ahead = (uint64_t)(block_end - block_next);
             pthread_mutex_unlock(&window_lock);
-            if (getenv("HOS_PS5_ZERO_SCAN")) {
+            if (env_on("HOS_PS5_ZERO_SCAN")) {
                 const double z0 = now_ms();
                 uint64_t ahead = 0;
                 const uint64_t zero = zero_units_now(&ahead);
