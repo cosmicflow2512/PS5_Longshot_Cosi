@@ -6,7 +6,7 @@ The kit (ps5/builder/make_kit.py) holds everything of the title that is not made
 adds the game's part, on this PC and from the player's own copy:
 
   1. the game's program is read out of the game file (its exefs: about 50 MB, not the game's 25 GB) and laid out as
-     the image the title loads (longshot-builder image);
+     the image the title loads (longshot-builder dev image);
   2. it is translated to LLVM IR for the console's guest window (longshot-builder dev lift, the kit's LIFT options);
   3. the IR is compiled for the console (clang);
   4. it is linked with the kit's objects and libraries, the game's Rust among them (ld.lld), and made the console's
@@ -153,7 +153,7 @@ def read_game(kit, work, game, builder):
         return lift_dir
     os.makedirs(lift_dir, exist_ok=True)
     # (--out: the game folder a PC build would make; here only where the builder keeps its lock)
-    run([builder, "image", "--game", game, "--work", lift_dir, "--out", os.path.join(work, "pc-out"), "--root",
+    run([builder, "dev", "image", "--game", game, "--work", lift_dir, "--out", os.path.join(work, "pc-out"), "--root",
          os.path.join(kit, "src")], env=builder_env(), what="reading the game file")
     if not os.path.exists(image) or not os.path.exists(os.path.join(lift_dir, "exefs", "main")):
         raise Stop("the game file gave no program (exefs/main) or no image: is it the supported game and version?")
@@ -357,7 +357,7 @@ def link(kit, info, work, objects, lld, nm):
             "fnmatch", "isatty", "pthread_setname_np", "timegm", "syscall", "pipe2", "accept4", "posix_fadvise", "getpwuid",
             "umask", "clock_gettime"])) + "};\n")   # (ps5/tools/link.sh's list: tests/test_ps5_local_symbols.py holds the two together)
     elf = os.path.join(out, "llvm-pie.elf")
-    stubs = [os.path.join(kit, "lib", "stubs", n) for n in ("libSceAgc.so", "libSceAgcDriver.so")]
+    stubs = [os.path.join(kit, "lib", "stubs", n) for n in ("libSceAgc.so", "libSceAgcDriver.so", "libSceAudioIn.so")]
     sdk_lib = os.path.join(kit, "sdk", "target", "lib")
     args = (["-m", "elf_x86_64", "-pie", "--eh-frame-hdr", "-z", "max-page-size=0x4000", "-mllvm", "-emulated-tls"] +
             [place(a) for a in lk["script"]] + [place(a) for a in lk["flags"]] +
@@ -400,6 +400,7 @@ def title(kit, info, work, elf, native, out, model):
     new = os.path.join(work, "eboot.elf.new")
     run([native, "link", "--in", elf, "--out", new, "--stub-dir", stub_dir,
          "--stub", os.path.join(kit, "lib", "stubs", "libSceAgc.so"), "--stub", os.path.join(kit, "lib", "stubs", "libSceAgcDriver.so"),
+         "--stub", os.path.join(kit, "lib", "stubs", "libSceAudioIn.so"),
          "--module-sdk", "0x02000009", "--companion-sdk", "0x08050001", "--file-name", "eboot.elf"], what="the console's executable")
     run([native, "self", "--sign", "--in", new, "--out", os.path.join(app, "eboot.bin"), "--magic", "0x1D3D154F"], what="signing")
     run([native, "self", "--inspect", "--file", os.path.join(app, "eboot.bin")], what="the check of eboot.bin")
@@ -478,33 +479,6 @@ def shader_lists(kit, work, game, app, builder, jobs):
          "--game", game, "--work", work, "--out", app, "--jobs", str(jobs)], env=builder_env(), what="listing the game's shaders")
 
 
-def prompts(kit, work, game, app, builder, jobs):
-    """(longshot-builder dev console-prompts) the button prompts of other controllers in the title folder's prompts/
-    (host/prompts.c, the menu's Button prompts row): the game's icon font and textures redrawn for each controller, as a PC
-    build's finish makes them. Without the folder the game shows the Switch's icons whatever the row says. Optional: a build
-    without them is the same game. After shader_lists, whose index of the .nup it reads"""
-    index, romfs = os.path.join(work, "index"), os.path.join(game, "romfs")
-    source = ["--index", index] if os.path.isfile(game) else ["--romfs", romfs]
-    if not os.path.isdir(source[1]):
-        say("button prompts: not made (no romfs read from %s): the game shows the Switch's icons" % game)
-        return
-    made = os.path.join(work, "prompts")
-    shutil.rmtree(made, ignore_errors=True)
-    r = subprocess.run([builder, "dev", "console-prompts"] + source + ["--repo", os.path.join(kit, "src"), "--out", made,
-                                                                       "--cache", os.path.join(work, "prompts-cache"),
-                                                                       "--jobs", str(jobs)],
-                       env=builder_env(), capture_output=True, text=True)
-    lines = (r.stdout + r.stderr).strip().splitlines()
-    if r.returncode or not os.path.isfile(os.path.join(made, "External.bfotf")):
-        shutil.rmtree(os.path.join(app, "prompts"), ignore_errors=True)
-        say("button prompts: not made (%s): the game shows the Switch's icons" % (lines[-1] if lines else "exit %d" % r.returncode))
-        return
-    shutil.rmtree(os.path.join(app, "prompts"), ignore_errors=True)
-    shutil.copytree(made, os.path.join(app, "prompts"))
-    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(os.path.join(app, "prompts")) for f in fs)
-    say("%s; every controller's icons in prompts/ (%d MB): the menu's Button prompts row chooses" % (lines[-1], size >> 20))
-
-
 def build(a):
     kit = find_kit(a.kit)
     info = json.load(open(os.path.join(kit, "kit.json")))
@@ -530,7 +504,6 @@ def build(a):
     elf = link(kit, info, work, objects, lld, nm)
     app = title(kit, info, work, elf, native, out, a.model)
     shader_lists(kit, work, game, app, builder, a.jobs or default_jobs())
-    prompts(kit, work, game, app, builder, a.jobs or default_jobs())
     say("@@done " + app)
     return app
 
