@@ -203,6 +203,7 @@ SW(HOS_PROFILE_EVERY, diag, int, "off (HOS_PROFILE=1 sets it to 5)", "Logs the p
 SW(HOS_PROFILE_GATE, diag, string, "off", "<thread>:<lr hex>: the profiler samples only while that thread waits on a light event from that caller.")
 SW(HOS_PS5_CPU, diag, bool, "off", "(PS5) =1 starts a thread that logs the title's CPU use and its direct memory now and then (host/ps5/win32_ps5.c cpu_meter).")
 SW(HOS_PS5_DISPLAY, player, string, "the console's display mode as the shell has it", "(PS5) <w>x<h>: the display mode of that size, where the screen has one.")
+SW(HOS_PS5_FAST_CLOCK, kill, bool, "on: clock_gettime's monotonic clocks from the time stamp counter", "(PS5) =0 takes the kernel's clock_gettime for every clock, as before (an A/B of #101).")
 SW(HOS_PS5_GYRO, kill, bool, "on: player 0's DualSense motion sensors are reported for the motion controls", "(PS5) =0 reports no motion sensor, as before.")
 SW(HOS_PS5_HZ, player, int, "the 60 Hz mode of the chosen size", "(PS5) Over 61 (e.g. 120) picks that size's 119.88 Hz mode where the screen has one, for made frames past 60 a second.")
 SW(HOS_PS5_LANG_ID, diag, int, "the console's language (sceSystemServiceParamGetInt)", "(PS5) <number>: a test run's console language id, to see another language's answer without changing the console's.")
