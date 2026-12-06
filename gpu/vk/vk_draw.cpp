@@ -5170,7 +5170,7 @@ void build_descriptors(const NvnState& s, const Program& p) {
                     static const char* at = getenv("RX_VK_BIND_LOG_AT");
                     static const uint64_t at_from = at ? strtoull(at, nullptr, 10) : 0,
                                           at_to = at && strchr(at, ':') ? strtoull(strchr(at, ':') + 1, nullptr, 10) : 0;
-                    static const bool all = getenv("RX_VK_BIND_LOG_ALL") != nullptr;
+                    static const bool all = env_on("RX_VK_BIND_LOG_ALL");
                     static std::atomic<int> told{0};
                     if (at && (all || ns == 5) && texture_frame_no() >= at_from && texture_frame_no() <= at_to && told++ < 8000)
                         logf("vk: bind frame %llu prog %016llx st %d sb%u c%u+%#x%s%s addr %#llx size %#llx base %#llx n %#llx %s",

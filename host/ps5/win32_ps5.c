@@ -1531,8 +1531,7 @@ void hos_ps5_cpu_meter(void) {
                            that stay do not hold the room of the large ones freed beside them: Sacred Meadow, 150 s, 558
                            and 570 MiB mapped for 366 in use where one set of arenas has 780 and 808 for 363.
                            HOS_PS5_HEAP_LARGE_KB=<n> is another size, 0 none) */
-    const char *large = getenv("HOS_PS5_HEAP_LARGE_KB");
-    const int large_kb = large ? atoi(large) : 64;
+    const int large_kb = env_int("HOS_PS5_HEAP_LARGE_KB", 64);
     if (large_kb > 0) {
         ps5_heap_large_from((size_t)large_kb << 10);
         fprintf(stderr, "[ps5] heap: blocks of %d KiB or more are served from arenas of their own\n", large_kb);
@@ -1541,8 +1540,8 @@ void hos_ps5_cpu_meter(void) {
     const char *e = getenv("HOS_PS5_CPU");
     if (!e || *e != '1') return;
 #ifdef PS5_HEAP_SAMPLE
-    const char *s = getenv("HOS_PS5_HEAP_SAMPLE_KB");
-    if (s && atoi(s) > 0) heap_sampled = ps5_heap_sample_start((size_t)atoi(s) << 10);
+    const int sample_kb = env_int("HOS_PS5_HEAP_SAMPLE_KB", 0);
+    if (sample_kb > 0) heap_sampled = ps5_heap_sample_start((size_t)sample_kb << 10);
 #endif
     pthread_t t;
     if (pthread_create(&t, NULL, cpu_meter, NULL) == 0) pthread_detach(t);
