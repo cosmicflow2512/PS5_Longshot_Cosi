@@ -236,6 +236,31 @@ fn a_return_site_wraps_the_body_and_hooks_after_it() {
 }
 
 #[test]
+fn an_entry_and_a_return_site_on_one_function_bracket_the_whole_body() {
+    // (the PS5 fork's sound.stopQueueAdd pair: a lock at the entry, the unlock after any way out; add x0, x0, #1; ret)
+    let img = image(&[ADD_X0_1, RET]);
+    let p = plan(&[(BASE, 2)]);
+    let e = edits_of(
+        &img,
+        &p,
+        vec![
+            site("t.lock", BASE, Point::Entry { can_return: false }, Hook::Callback, vec![]),
+            site("t.unlock", BASE, Point::Return, Hook::Callback, vec![]),
+        ],
+        &[],
+    );
+    let l = lifted(&img, &p, &e, BASE);
+    assert_eq!(l.body.name(), format!("f_1{BASE:08x}"));
+    assert_eq!(hooks(&l.body, "t_lock"), (1, 1), "the entry hook in the body: {}", l.body);
+    assert_eq!(hooks(&l.body, "t_unlock"), (0, 0), "{}", l.body);
+    let w = l.wrapper.expect("a wrapper");
+    let text = w.to_string();
+    let body_call = text.find(&format!("host call f_1{BASE:08x}(ctx)")).expect("the body called");
+    let hook = text.find("host call [hos_site_fn_t_unlock](ctx)").expect("the return hook");
+    assert!(body_call < hook, "{w}");
+}
+
+#[test]
 fn an_after_site_runs_after_its_instruction() {
     let img = image(&[ADD_X0_1, RET]);
     let p = plan(&[(BASE, 2)]);

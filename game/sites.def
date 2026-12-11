@@ -32,6 +32,10 @@ HOS_SITE_ENGINE(menu_buttonWaitNoDecideAnim, "menu.buttonWaitNoDecideAnim", hos_
 /* The save requests' trace and Transition autosave: game/oot_sites.c over host/hos_main.c's hos_oot_trace_save */
 HOS_SITE_ENGINE(save_request, "save.request", hos_site_save_request)
 
+/* The sound stop queue's adder under the queue's own lock (the Lost Woods crash, after upstream #3474): game/oot_sound_queue.c */
+HOS_SITE_ENGINE(sound_stopQueueAddEntry, "sound.stopQueueAddEntry", hos_site_sound_queue_add_entry)
+HOS_SITE_ENGINE(sound_stopQueueAddReturn, "sound.stopQueueAddReturn", hos_site_sound_queue_add_return)
+
 /* Camera speed: game/oot_sites.c, hos_camera_scale (host/nn_vi.c) at each turn-speed function's return */
 HOS_SITE_ENGINE(camera_yawSpeed, "camera.yawSpeed", hos_site_camera_turn_speed)
 HOS_SITE_ENGINE(camera_pitchSpeed, "camera.pitchSpeed", hos_site_camera_turn_speed)

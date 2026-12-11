@@ -1491,3 +1491,17 @@ function = "f_80587c80"
 offset = 0x390
 signature_offset = 0x388
 signature = "12137909 721d055f 32100129 1a890108"
+
+# The sound stop queue's adder (game/oot_sound_queue.c, after upstream Longshot #3474's sound.stopQueueAdd): f_833316a0, found
+# by the same short signature (cbz x1, *; ldr w8, [*]; cmp w8, w2; b.ne *; ldr x8, [x0]; cbz x8, *).
+[[site]]
+name = "sound.stopQueueAddEntry"
+function = "f_833316a0"
+signature_offset = 0x14
+signature = "b4000001/ff00001f b9400008/ffc0001f 6b02011f 54000001/ff00001f f9400008 b4000008/ff00001f"
+
+[[site]]
+name = "sound.stopQueueAddReturn"
+function = "f_833316a0"
+signature_offset = 0x14
+signature = "b4000001/ff00001f b9400008/ffc0001f 6b02011f 54000001/ff00001f f9400008 b4000008/ff00001f"

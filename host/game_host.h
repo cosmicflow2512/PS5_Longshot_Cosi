@@ -65,6 +65,11 @@ uint32_t hos_loop_step(uint64_t at, uint32_t step_bits, uint32_t start_bits, uin
 uint32_t hos_loop_pose(uint32_t time_bits, uint32_t start_bits, uint32_t end_bits);
 uint32_t hos_movie_frames(uint64_t player);
 void hos_movie_stats(int64_t out[5]);   /* (host/nn_video.c) */
+/* A guest nn::os mutex (its guest address) locked and unlocked by host code as the game's LockMutex and UnlockMutex do
+   (host/nn_os_sync.c; recursive for the calling guest thread; c the guest context, for HOS_MUTEX_WATCH): the lock
+   answers 1 when its first attempt found the mutex owned by another thread */
+int hos_guest_mutex_lock(uint64_t guest, Ctx *c);
+void hos_guest_mutex_unlock(uint64_t guest, Ctx *c);
 int hos_camera_trace_enabled(void);
 const char *hos_version(void);          /* (host/version.c) */
 
